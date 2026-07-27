@@ -1,0 +1,33 @@
+CONVERSORES EMBEBIDOS (doc §8.1)
+================================
+
+Los binarios NO se versionan en el repositorio por su tamano. Antes de empaquetar
+o ejecutar el Bot, colocar aqui los conversores de cada sistema operativo:
+
+conversores/
+├── win/
+│   ├── libreoffice/          LibreOffice portable/extraido 26.2.4
+│   │   └── program/soffice.exe
+│   ├── ffmpeg/
+│   │   └── ffmpeg.exe        Build GPL (incluye codec JPEG 2000)
+│   └── verapdf/
+│       ├── verapdf.bat
+│       └── verapdf-install/
+└── linux/
+    ├── libreoffice/          LibreOffice extraido de los RPM (portable)
+    │   └── program/soffice
+    ├── ffmpeg/
+    │   └── ffmpeg            Binario ESTATICO GPL (no lgpl)
+    └── verapdf/
+        └── verapdf           Instalacion veraPDF completa
+
+Fuentes: los mismos instaladores del paquete de CRONOS
+(cronos-instaladores.7z / carpeta "instalacion y arquitectura").
+
+Verificaciones minimas (autodiagnostico, doc §8.1):
+  - soffice --version
+  - ffmpeg -version           (debe indicar build estatico GPL)
+  - ffmpeg -codecs | grep -i jpeg2000   (obligatorio para video -> MJ2)
+  - verapdf --version
+
+En Linux, iniciar.sh aplica chmod +x automaticamente en el primer arranque.

@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Bot de Preservación Digital</title>
+  <!-- Frontend SPA sin CDN: debe funcionar en servidores sin salida a internet (doc §3) -->
+  <link rel="stylesheet" href="css/estilos.css?v=1.5"/>
+</head>
+<body>
+
+<!-- Iconos SVG reutilizables -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <g id="i-panel"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></g>
+    <g id="i-carpeta"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></g>
+    <g id="i-reloj"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></g>
+    <g id="i-engrane"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></g>
+    <g id="i-bd"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/><path d="M4 11.5v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></g>
+    <g id="i-play"><polygon points="7 4 20 12 7 20 7 4"/></g>
+    <g id="i-refrescar"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></g>
+    <g id="i-descargar"><path d="M12 3v12"/><polyline points="6 11 12 17 18 11"/><path d="M4 21h16"/></g>
+    <g id="i-lupa"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.5-4.5"/></g>
+    <g id="i-campana"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></g>
+    <g id="i-check"><polyline points="4 12.5 9.5 18 20 6.5"/></g>
+    <g id="i-doc"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></g>
+    <g id="i-imagen"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></g>
+    <g id="i-media"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><polygon points="10 9 15.5 12 10 15 10 9"/></g>
+    <g id="i-correo"><rect x="3" y="5" width="18" height="14" rx="2.2"/><polyline points="3.5 6.5 12 12.8 20.5 6.5"/></g>
+    <g id="i-escudo"><path d="M12 2.5 20 6v6c0 5-3.6 8.4-8 9.5C7.6 20.4 4 17 4 12V6z"/><polyline points="8.6 12 11 14.4 15.6 9.6"/></g>
+    <g id="i-rayo"><polygon points="13 2 4 14 11 14 10 22 20 9.5 13 9.5 13 2"/></g>
+    <g id="i-historial"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 9 8 9"/><path d="M12 8v4l3 2"/></g>
+  </defs>
+</svg>
+
+<div class="app">
+
+  <!-- ═══ SIDEBAR ═══ -->
+  <aside class="sidebar">
+    <div class="marca">
+      <div class="marca-logo">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9"><use href="#i-escudo"/></svg>
+      </div>
+      <div>
+        <div class="marca-nombre">Bot Preservación</div>
+        <div class="marca-sub">Panel Servisoft · Mercurio</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item activo" data-vista="panel">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-panel"/></svg> Panel
+      </button>
+      <button class="nav-item" data-vista="barrido">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-carpeta"/></svg> Barrido
+      </button>
+      <button class="nav-item" data-vista="programacion">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-reloj"/></svg> Programación
+      </button>
+      <button class="nav-item" data-vista="historial">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-historial"/></svg> Historial
+      </button>
+      <button class="nav-item" data-vista="configuracion">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-engrane"/></svg> Configuración
+      </button>
+    </nav>
+    <div class="sidebar-pie">
+      <div class="pie-avatar">BOT</div>
+      <div>
+        <div class="pie-nombre" id="indicadorBdTxt">BD sin configurar</div>
+        <div class="pie-sub">v1.0.0 · puerto 8025</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ═══ PRINCIPAL ═══ -->
+  <div class="principal">
+
+    <header class="topbar">
+      <div class="topbar-titulos">
+        <div class="topbar-titulo" id="tituloVista">Panel</div>
+        <div class="topbar-sub" id="subtituloVista">Estado general del Bot de Preservación Digital</div>
+      </div>
+      <!-- Indicador global de barrido: visible desde cualquier vista -->
+      <button class="pill-barrido oculto" id="pillBarrido" onclick="irAlBarridoEnCurso()" title="Ver el progreso del barrido">
+        <span class="pill-punto"></span>
+        <span id="pillBarridoTxt">Barrido en curso</span>
+        <b id="pillBarridoPct"></b>
+      </button>
+      <div class="busqueda">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7c8aa5" stroke-width="2"><use href="#i-lupa"/></svg>
+        <input type="text" id="busquedaRuta" placeholder="Ir a una ruta… (Enter)"/>
+      </div>
+      <div class="topbar-icono" title="Estado de conexión">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#7c8aa5" stroke-width="1.8"><use href="#i-campana"/></svg>
+        <span class="punto-alerta" id="alertaBd"></span>
+      </div>
+      <div class="avatar">B</div>
+    </header>
+
+    <main class="contenido">
+
+      <div id="avisoBd" class="aviso-bd oculto">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2"><use href="#i-bd"/></svg>
+        <div><strong>Base de datos sin configurar.</strong> Complete la conexión Oracle en
+        <a href="#" onclick="irA('configuracion');return false">Configuración</a> para habilitar el análisis y el barrido.</div>
+      </div>
+
+      <!-- ════════ VISTA: PANEL ════════ -->
+      <section id="vista-panel" class="vista">
+
+        <div class="hero">
+          <div class="hero-arriba">
+            <div class="hero-textos">
+              <div class="hero-titulo">Bienvenido al Bot de Preservación</div>
+              <div class="hero-sub">Barrido y conversión de documentos históricos a formatos de preservación digital (AGN / MINTIC 2017)</div>
+            </div>
+            <div class="hero-fecha" id="fechaHoy">—</div>
+            <div class="hero-botones">
+              <button class="hero-btn" onclick="irA('barrido')">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><use href="#i-play"/></svg> Iniciar barrido
+              </button>
+              <button class="hero-btn" onclick="cargarEstado()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-refrescar"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="hero-chips">
+            <div class="hero-chip">
+              <div class="hero-chip-lbl"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-bd"/></svg> Base de datos</div>
+              <div class="hero-chip-val" id="chipBd">—</div>
+              <div class="hero-chip-extra" id="chipBdExtra">Oracle · Mercurio</div>
+            </div>
+            <div class="hero-chip">
+              <div class="hero-chip-lbl"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-carpeta"/></svg> Modo de acceso</div>
+              <div class="hero-chip-val" id="chipModo">—</div>
+              <div class="hero-chip-extra">local · ftp · sftp</div>
+            </div>
+            <div class="hero-chip">
+              <div class="hero-chip-lbl"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-reloj"/></svg> Programación</div>
+              <div class="hero-chip-val" id="chipProg">—</div>
+              <div class="hero-chip-extra" id="chipProgExtra">modo automático</div>
+            </div>
+            <div class="hero-chip">
+              <div class="hero-chip-lbl"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-engrane"/></svg> Sistema</div>
+              <div class="hero-chip-val" id="chipSo">—</div>
+              <div class="hero-chip-extra">servidor del Bot</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tarjetas">
+          <div class="tarjeta">
+            <div class="tarjeta-cab">
+              <div class="icono-cuadro ic-azul"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-escudo"/></svg></div>
+              <span class="tendencia t-info" id="tConversores">—</span>
+            </div>
+            <div class="tarjeta-val" id="mConversores">—</div>
+            <div class="tarjeta-lbl">Conversores listos</div>
+            <div class="tarjeta-sub">autodiagnóstico embebido</div>
+            <div class="progreso-mini">
+              <div class="progreso-mini-cab"><span>Disponibilidad</span><span id="pctConversores">0%</span></div>
+              <div class="progreso-mini-barra"><div class="progreso-mini-relleno pm-azul" id="barraConversores" style="width:0%"></div></div>
+            </div>
+          </div>
+          <div class="tarjeta">
+            <div class="tarjeta-cab">
+              <div class="icono-cuadro ic-naranja"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-doc"/></svg></div>
+              <span class="tendencia t-info" id="tAnalisis">último análisis</span>
+            </div>
+            <div class="tarjeta-val" id="mSinPreservacion">—</div>
+            <div class="tarjeta-lbl">Sin preservación</div>
+            <div class="tarjeta-sub" id="mAnalisisRuta">aún no se ha analizado una ruta</div>
+          </div>
+          <div class="tarjeta">
+            <div class="tarjeta-cab">
+              <div class="icono-cuadro ic-verde"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-check"/></svg></div>
+              <span class="tendencia t-ok" id="tBarrido">último barrido</span>
+            </div>
+            <div class="tarjeta-val val-ok" id="mConvertidos">—</div>
+            <div class="tarjeta-lbl">Convertidos</div>
+            <div class="tarjeta-sub" id="mBarridoDetalle">aún no se ha ejecutado un barrido</div>
+          </div>
+          <div class="tarjeta">
+            <div class="tarjeta-cab">
+              <div class="icono-cuadro ic-rojo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-rayo"/></svg></div>
+              <span class="tendencia t-mal" id="tFallidos">requieren revisión</span>
+            </div>
+            <div class="tarjeta-val val-mal" id="mFallidosPanel">—</div>
+            <div class="tarjeta-lbl">Fallidos</div>
+            <div class="tarjeta-sub">del último barrido ejecutado</div>
+          </div>
+        </div>
+
+        <div class="dos-columnas">
+          <div class="panel">
+            <div class="panel-cab">
+              <div>
+                <div class="panel-titulo">Conversores embebidos</div>
+                <div class="panel-sub">Semáforo del autodiagnóstico — se verifican al arrancar</div>
+              </div>
+              <button class="btn btn-sec" onclick="cargarEstado()">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-refrescar"/></svg> Actualizar
+              </button>
+            </div>
+            <div class="lista-items" id="listaConversores"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-cab">
+              <div>
+                <div class="panel-titulo">Actividad reciente</div>
+                <div class="panel-sub">Eventos de esta sesión</div>
+              </div>
+              <span class="chip chip-ok chip-vivo">En vivo</span>
+            </div>
+            <div class="lista-items" id="feedActividad">
+              <div class="lista-vacia">Sin actividad todavía. Inicie un análisis o barrido.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-cab">
+            <div>
+              <div class="panel-titulo">Acciones rápidas</div>
+              <div class="panel-sub">Tareas frecuentes del operador</div>
+            </div>
+          </div>
+          <div class="grid-acciones">
+            <button class="accion-tile at-azul" onclick="irA('barrido')">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><use href="#i-carpeta"/></svg>
+              <span class="at-titulo">Analizar una ruta</span>
+              <span class="at-sub">Examinar el repositorio y ver faltantes</span>
+            </button>
+            <button class="accion-tile at-verde" onclick="irA('programacion')">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><use href="#i-reloj"/></svg>
+              <span class="at-titulo">Programar ejecuciones</span>
+              <span class="at-sub">Barridos automáticos en horario valle</span>
+            </button>
+            <button class="accion-tile at-naranja" onclick="irA('configuracion')">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><use href="#i-bd"/></svg>
+              <span class="at-titulo">Configurar conexiones</span>
+              <span class="at-sub">Oracle · FTP · SFTP</span>
+            </button>
+            <button class="accion-tile at-morado" onclick="descargarUltimoInforme()">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><use href="#i-descargar"/></svg>
+              <span class="at-titulo">Descargar informe</span>
+              <span class="at-sub">CSV del último barrido</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ════════ VISTA: BARRIDO ════════ -->
+      <section id="vista-barrido" class="vista oculto">
+
+        <div class="panel">
+          <div class="panel-cab">
+            <div class="paso-cab">
+              <div class="paso-num">1</div>
+              <div>
+                <div class="panel-titulo">Seleccionar la ruta del repositorio</div>
+                <div class="panel-sub">El examinador solo se usa aquí; la carpeta <b>preservacion/</b> se deriva automáticamente y el original nunca se toca</div>
+              </div>
+            </div>
+            <select id="modoAcceso" onchange="listarCarpetas('')" style="min-width:110px">
+              <option value="local">Local</option>
+              <option value="ftp">FTP</option>
+              <option value="sftp">SFTP</option>
+            </select>
+          </div>
+          <div class="ruta-actual">
+            <button class="btn btn-sec" onclick="listarCarpetas('')" style="padding:6px 12px">🏠 Raíces</button>
+            <button class="btn btn-sec" onclick="subirNivel()" style="padding:6px 12px">↑ Subir</button>
+            <code id="rutaActual">(raíces del sistema)</code>
+            <button class="btn btn-sec" id="btnAgregarRuta" onclick="agregarRutaActual()" style="padding:6px 12px" disabled>➕ Agregar a la lista</button>
+          </div>
+          <div id="listaCarpetas" class="lista-carpetas"></div>
+          <div id="listaRutas" class="rutas-seleccionadas oculto"></div>
+          <div class="acciones">
+            <button class="btn btn-pri" id="btnAnalizar" onclick="iniciarAnalisis()" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><use href="#i-play"/></svg> <span id="btnAnalizarTxt">Analizar esta ruta</span>
+            </button>
+            <span class="nota-mini">Puede agregar varias rutas a la lista (anexos, recibidos, internos…) y analizarlas en un solo ciclo. Análisis 100% de solo lectura.</span>
+          </div>
+        </div>
+
+        <div class="panel oculto" id="panelAnalisis">
+          <div class="panel-cab">
+            <div class="paso-cab">
+              <div class="paso-num">2</div>
+              <div>
+                <div class="panel-titulo">Resultado del análisis</div>
+                <div class="panel-sub">Cruce contra MERT_ENRUTAMIENTO_IMAGEN y MERT_PRESERVACION_METADATOS</div>
+              </div>
+            </div>
+            <span id="analisisEstado" class="chip chip-info">—</span>
+          </div>
+          <div class="tarjetas tarjetas-6">
+            <div class="tarjeta tarjeta-mini"><div class="tarjeta-val" id="mTotal">—</div><div class="tarjeta-lbl">Total archivos</div></div>
+            <div class="tarjeta tarjeta-mini"><div class="tarjeta-val val-ok" id="mCon">—</div><div class="tarjeta-lbl">Con preservación</div></div>
+            <div class="tarjeta tarjeta-mini destacada"><div class="tarjeta-val" id="mSin">—</div><div class="tarjeta-lbl">Sin preservación</div></div>
+            <div class="tarjeta tarjeta-mini"><div class="tarjeta-val val-mal" id="mFallidos">—</div><div class="tarjeta-lbl">Fallidos definitivos</div></div>
+            <div class="tarjeta tarjeta-mini"><div class="tarjeta-val" id="mCola">—</div><div class="tarjeta-lbl">En cola CRONOS</div></div>
+            <div class="tarjeta tarjeta-mini"><div class="tarjeta-val" id="mNoVinc">—</div><div class="tarjeta-lbl">No vinculables</div></div>
+          </div>
+
+          <!-- Desglose por ruta (análisis multi-ruta) -->
+          <div id="cajaPorRuta" class="oculto" style="margin-bottom:15px">
+            <table class="tabla">
+              <thead>
+                <tr>
+                  <th>Ruta</th><th>Total</th><th>Sin preserv.</th><th>Con preserv.</th>
+                  <th>Cola CRONOS</th><th>Fallidos def.</th><th>No vinculables</th>
+                </tr>
+              </thead>
+              <tbody id="cuerpoPorRuta"></tbody>
+            </table>
+          </div>
+
+          <!-- Detalle de "No vinculables": archivos sin registro en Mercurio, para
+               que el operador confirme si es esperado o falta registrarlos. -->
+          <details id="cajaNoVinculables" class="oculto" style="margin-bottom:15px">
+            <summary style="cursor:pointer;font-size:13px;color:#7c2d12">Ver archivos no vinculables</summary>
+            <ul id="listaNoVinculables" style="margin:8px 0 0 18px;font-size:12.5px;color:#555"></ul>
+          </details>
+          <!-- Progreso previo sin finalizar detectado para esta ruta exacta: el operador
+               decide explícitamente si reanudarlo o descartarlo (nunca automático — doc:
+               incidente de reanudación silenciosa). Oculto salvo que se detecte uno. -->
+          <div class="aviso-bd oculto" id="avisoCheckpointPrevio" style="background:#fff1e7;border-color:#fed7aa;color:#7c2d12">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2"><use href="#i-reloj"/></svg>
+            <div>
+              <strong>Se encontró un progreso anterior sin finalizar en esta ruta.</strong>
+              <div id="avisoCheckpointPrevioTxt" style="margin:2px 0 6px"></div>
+              <label class="check"><input type="checkbox" id="chkReanudarCheckpoint"/> Reanudar desde ese progreso (márquelo <b>solo</b> si es la continuación de ESTA misma ejecución interrumpida; si no está seguro, déjelo sin marcar para procesar todo desde cero — la base de datos evita duplicados)</label>
+            </div>
+          </div>
+          <div class="fila-form">
+            <label class="check"><input type="checkbox" id="chkReprocesar"/> Incluir <b>&nbsp;FALLIDO_DEFINITIVO&nbsp;</b> (reproceso)</label>
+            <label>Límite de archivos <input type="number" id="limiteArchivos" value="0" min="0" style="width:95px"/></label>
+            <span class="nota-mini">0 = sin límite</span>
+            <button class="btn btn-verde" id="btnBarrer" onclick="iniciarBarrido()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-rayo"/></svg> Iniciar barrido
+            </button>
+          </div>
+          <div id="analisisError" class="error-msg oculto"></div>
+        </div>
+
+        <div class="panel oculto" id="panelProgreso">
+          <div class="panel-cab">
+            <div class="paso-cab">
+              <div class="paso-num">3</div>
+              <div>
+                <div class="panel-titulo">Progreso del barrido</div>
+                <div class="panel-sub">Conversión + verificación SHA-256 + registro en BD + auditoría</div>
+              </div>
+            </div>
+            <span id="barridoEstado" class="chip chip-info">—</span>
+          </div>
+          <div class="progreso-barra">
+            <div class="progreso-relleno" id="barraProgreso" style="width:0%">
+              <span class="progreso-pct" id="pctProgreso"></span>
+            </div>
+          </div>
+          <div class="progreso-datos">
+            <span class="dato-pill">Procesados <b id="pProc">0</b></span>
+            <span class="dato-pill">Total <b id="pTotal">0</b></span>
+            <span class="dato-pill ok">Exitosos <b id="pOk">0</b></span>
+            <span class="dato-pill mal">Fallidos <b id="pFail">0</b></span>
+            <span class="dato-pill">Omitidos <b id="pOmit">0</b></span>
+          </div>
+          <div class="archivo-actual" id="archivoActual"></div>
+          <div class="acciones">
+            <button class="btn btn-peligro" id="btnDetener" onclick="detenerBarrido()">■ Detener ordenadamente</button>
+          </div>
+        </div>
+
+        <!-- Paso 4: informe en pantalla, aparece automáticamente al finalizar -->
+        <div class="panel oculto" id="panelInforme">
+          <div class="panel-cab">
+            <div class="paso-cab">
+              <div class="paso-num">4</div>
+              <div>
+                <div class="panel-titulo">Reporte del barrido</div>
+                <div class="panel-sub" id="informeRango">—</div>
+              </div>
+            </div>
+            <a class="btn btn-pri" id="lnkXlsx" href="#" download>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-descargar"/></svg> Descargar en Excel
+            </a>
+          </div>
+          <div class="tarjetas tarjetas-6">
+            <div class="tarjeta tarjeta-mini"><div class="tarjeta-val" id="iTotal">—</div><div class="tarjeta-lbl">Total</div></div>
+            <div class="tarjeta tarjeta-mini"><div class="tarjeta-val val-ok" id="iOk">—</div><div class="tarjeta-lbl">Exitosos</div></div>
+            <div class="tarjeta tarjeta-mini"><div class="tarjeta-val val-mal" id="iFail">—</div><div class="tarjeta-lbl">Fallidos</div></div>
+            <div class="tarjeta tarjeta-mini"><div class="tarjeta-val" id="iOmit">—</div><div class="tarjeta-lbl">Omitidos</div></div>
+            <div class="tarjeta tarjeta-mini destacada"><div class="tarjeta-val" id="iDuracion">—</div><div class="tarjeta-lbl">Duración</div></div>
+            <div class="tarjeta tarjeta-mini"><div class="tarjeta-val" id="iEstado">—</div><div class="tarjeta-lbl">Estado final</div></div>
+          </div>
+          <div class="tabla-scroll">
+            <table class="tabla">
+              <thead>
+                <tr><th>Archivo</th><th>Acción</th><th>Formato destino</th><th>Duración</th><th>Causa</th></tr>
+              </thead>
+              <tbody id="cuerpoInforme"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ════════ VISTA: PROGRAMACIÓN ════════ -->
+      <section id="vista-programacion" class="vista oculto">
+
+        <!-- Paso 1: examinador propio de Programación — mismo patrón que Barrido,
+             para no tener que ir a la otra pestaña a elegir/cambiar rutas -->
+        <div class="panel">
+          <div class="panel-cab">
+            <div class="paso-cab">
+              <div class="paso-num">1</div>
+              <div>
+                <div class="panel-titulo">Rutas a programar</div>
+                <div class="panel-sub">Seleccione una o varias rutas y, si quiere, analícelas para ver cuántos documentos les faltan por preservar</div>
+              </div>
+            </div>
+            <select id="progModoAcceso" onchange="progListarCarpetas('')" style="min-width:110px">
+              <option value="local">Local</option>
+              <option value="ftp">FTP</option>
+              <option value="sftp">SFTP</option>
+            </select>
+          </div>
+          <div class="ruta-actual">
+            <button class="btn btn-sec" onclick="progListarCarpetas('')" style="padding:6px 12px">🏠 Raíces</button>
+            <button class="btn btn-sec" onclick="progSubirNivel()" style="padding:6px 12px">↑ Subir</button>
+            <code id="progRutaActual">(raíces del sistema)</code>
+            <button class="btn btn-sec" id="progBtnAgregarRuta" onclick="progAgregarRutaActual()" style="padding:6px 12px" disabled>➕ Agregar a la lista</button>
+          </div>
+          <div id="progListaCarpetas" class="lista-carpetas"></div>
+          <div id="progListaRutas" class="rutas-seleccionadas oculto"></div>
+          <div class="acciones">
+            <button class="btn btn-sec" id="progBtnAnalizar" onclick="progIniciarAnalisis()" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-doc"/></svg> <span id="progBtnAnalizarTxt">Analizar rutas seleccionadas</span>
+            </button>
+            <span class="nota-mini">Opcional pero recomendado: confirme cuántos documentos hay sin preservación antes de programar. Análisis 100% de solo lectura.</span>
+          </div>
+
+          <div class="oculto" id="progPanelAnalisis" style="margin-top:15px">
+            <div class="tarjetas tarjetas-6">
+              <div class="tarjeta tarjeta-mini"><div class="tarjeta-val" id="progMTotal">—</div><div class="tarjeta-lbl">Total archivos</div></div>
+              <div class="tarjeta tarjeta-mini"><div class="tarjeta-val val-ok" id="progMCon">—</div><div class="tarjeta-lbl">Con preservación</div></div>
+              <div class="tarjeta tarjeta-mini destacada"><div class="tarjeta-val" id="progMSin">—</div><div class="tarjeta-lbl">Sin preservación</div></div>
+              <div class="tarjeta tarjeta-mini"><div class="tarjeta-val val-mal" id="progMFallidos">—</div><div class="tarjeta-lbl">Fallidos definitivos</div></div>
+              <div class="tarjeta tarjeta-mini"><div class="tarjeta-val" id="progMCola">—</div><div class="tarjeta-lbl">En cola CRONOS</div></div>
+              <div class="tarjeta tarjeta-mini"><div class="tarjeta-val" id="progMNoVinc">—</div><div class="tarjeta-lbl">No vinculables</div></div>
+            </div>
+            <div id="progCajaPorRuta" class="oculto">
+              <table class="tabla">
+                <thead>
+                  <tr>
+                    <th>Ruta</th><th>Total</th><th>Sin preserv.</th><th>Con preserv.</th>
+                    <th>Cola CRONOS</th><th>Fallidos def.</th><th>No vinculables</th>
+                  </tr>
+                </thead>
+                <tbody id="progCuerpoPorRuta"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Aviso: se muestra solo mientras hay una ejecución (programada o manual) en curso -->
+        <div class="aviso-bd oculto" id="avisoEjecucionProg" style="background:#e5f8f1;border-color:#bbf7d0;color:#14532d">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><use href="#i-rayo"/></svg>
+          <div><strong>Ejecución en proceso ahora mismo.</strong> El ciclo programado ya se disparó y está analizando/convirtiendo documentos.
+          <a href="#" onclick="irAlBarridoEnCurso();return false">Ver progreso en Barrido</a></div>
+        </div>
+
+        <!-- Paso 2: cuándo y con qué parámetros se ejecuta -->
+        <div class="panel">
+          <div class="panel-cab">
+            <div class="paso-cab">
+              <div class="paso-num">2</div>
+              <div>
+                <div class="panel-titulo">Modo programado</div>
+                <div class="panel-sub">Ciclo automático: análisis → barrido → informe → notificación. Los cambios aplican sin reiniciar.</div>
+              </div>
+            </div>
+            <span class="chip chip-info" id="chipProgEstado">Inactiva</span>
+          </div>
+          <div class="fila-form">
+            <label class="check"><input type="checkbox" id="progActiva" onchange="actualizarResumenProg()"/> <b>&nbsp;Programación activa</b></label>
+          </div>
+          <div class="grilla-form">
+            <label>Repetición
+              <select id="progTipo" onchange="ajustarTipoProgramacion()">
+                <option value="una-vez">Una sola vez</option>
+                <option value="diario">Todos los días</option>
+                <option value="semanal">Días de la semana</option>
+              </select>
+            </label>
+            <label id="cajaFecha">Día (calendario) <input type="date" id="progFecha" onchange="actualizarResumenProg()"/></label>
+            <label>Hora <input type="time" id="progHora" value="22:00" onchange="actualizarResumenProg()"/></label>
+          </div>
+          <div class="fila-form oculto" id="cajaDias">
+            <span style="font-size:11.5px;color:#7c8aa5;font-weight:700;text-transform:uppercase;letter-spacing:.3px">Días de ejecución</span>
+            <div class="dias-semana">
+              <button type="button" class="dia-chip" data-dia="1" onclick="alternarDia(this)">L</button>
+              <button type="button" class="dia-chip" data-dia="2" onclick="alternarDia(this)">M</button>
+              <button type="button" class="dia-chip" data-dia="3" onclick="alternarDia(this)">X</button>
+              <button type="button" class="dia-chip" data-dia="4" onclick="alternarDia(this)">J</button>
+              <button type="button" class="dia-chip" data-dia="5" onclick="alternarDia(this)">V</button>
+              <button type="button" class="dia-chip" data-dia="6" onclick="alternarDia(this)">S</button>
+              <button type="button" class="dia-chip" data-dia="7" onclick="alternarDia(this)">D</button>
+            </div>
+          </div>
+          <div class="resumen-prog" id="resumenProg">—</div>
+          <div class="grilla-form" style="grid-template-columns:repeat(2,220px)">
+            <label>Límite por ejecución <input type="number" id="progLimite" value="0" min="0"/></label>
+            <label>Hilos de conversión <input type="number" id="progHilos" value="2" min="1" max="8"/></label>
+          </div>
+          <div class="fila-form">
+            <label style="flex:1">Correo(s) del informe&nbsp; <input type="text" id="progDestinatarios" placeholder="admin@entidad.gov.co" style="flex:1"/></label>
+          </div>
+          <div class="acciones">
+            <button class="btn btn-pri" onclick="guardarProgramacion()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-check"/></svg> Guardar programación
+            </button>
+            <span id="progMsg" class="nota-mini"></span>
+          </div>
+        </div>
+        <div class="aviso-bd" style="background:#eef4ff;border-color:#c9dbff;color:#173a7a">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e5eff" stroke-width="1.8"><use href="#i-reloj"/></svg>
+          <div><b>Una sola vez</b> se desactiva automáticamente después de ejecutarse. Se recomienda programar en horario de baja carga (noche o fin de semana). Las rutas seleccionadas quedan registradas en <b>MERT_CONFIG</b> de Mercurio.</div>
+        </div>
+      </section>
+
+      <!-- ════════ VISTA: HISTORIAL ════════ -->
+      <section id="vista-historial" class="vista oculto">
+
+        <div class="panel">
+          <div class="panel-cab">
+            <div>
+              <div class="panel-titulo">Historial de ejecuciones</div>
+              <div class="panel-sub">Barridos programados o manuales — reconstruido desde la auditoría de Mercurio (MERT_AUDI)</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-sec" onclick="cargarHistorial()">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-refrescar"/></svg> Actualizar
+              </button>
+              <a class="btn btn-pri" href="/api/historial/excel" download>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-descargar"/></svg> Descargar en Excel
+              </a>
+            </div>
+          </div>
+          <div class="tabla-scroll">
+            <table class="tabla">
+              <thead>
+                <tr>
+                  <th>Inicio</th><th>Fin</th><th>Duración</th><th>Ruta analizada</th><th>Modo</th>
+                  <th>Estado</th><th>Total</th><th>Procesados</th><th>Convertidos</th><th>Fallidos</th><th>Omitidos</th>
+                </tr>
+              </thead>
+              <tbody id="cuerpoHistorial"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ════════ VISTA: CONFIGURACIÓN ════════ -->
+      <section id="vista-configuracion" class="vista oculto">
+
+        <div class="panel">
+          <div class="panel-cab">
+            <div class="paso-cab">
+              <div class="icono-cuadro ic-azul"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-bd"/></svg></div>
+              <div>
+                <div class="panel-titulo">Conexión Oracle — BD de Mercurio</div>
+                <div class="panel-sub">Las credenciales se guardan cifradas (AES-256) y solo tras una prueba exitosa</div>
+              </div>
+            </div>
+            <span class="chip chip-mal" id="chipBdConfig">Sin conexión</span>
+          </div>
+          <div class="grilla-form">
+            <label>Host <input type="text" id="bdHost" placeholder="172.16.70.28"/></label>
+            <label>Puerto <input type="number" id="bdPuerto" value="1521"/></label>
+            <label>Servicio <input type="text" id="bdServicio" placeholder="ORCLPDB"/></label>
+            <label>Usuario <input type="text" id="bdUsuario"/></label>
+            <label>Clave <input type="password" id="bdClave"/></label>
+          </div>
+          <div class="acciones">
+            <button class="btn btn-sec" onclick="probarBd()">🔌 Probar conexión</button>
+            <button class="btn btn-pri" onclick="guardarBd()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-check"/></svg> Guardar
+            </button>
+            <span id="bdMsg" class="nota-mini"></span>
+          </div>
+        </div>
+
+        <!-- Conexión remota estilo WinSCP: una pestaña por protocolo -->
+        <div class="panel">
+          <div class="panel-cab">
+            <div class="paso-cab">
+              <div class="icono-cuadro ic-naranja"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-carpeta"/></svg></div>
+              <div>
+                <div class="panel-titulo">Conexión remota al repositorio <span style="font-weight:500;color:#7c8aa5">(opcional)</span></div>
+                <div class="panel-sub">Seleccione el protocolo de archivo — el repositorio local no requiere configuración</div>
+              </div>
+            </div>
+            <span class="chip chip-info" id="chipProtocolo">FTP</span>
+          </div>
+
+          <div class="tabs-protocolo">
+            <button class="tab-protocolo activo" id="tabFtp" onclick="cambiarProtocolo('ftp')">FTP</button>
+            <button class="tab-protocolo" id="tabSftp" onclick="cambiarProtocolo('sftp')">SFTP</button>
+          </div>
+
+          <!-- Pestaña FTP: cifrado, servidor, puerto, usuario, contraseña -->
+          <div id="formFtp">
+            <div class="grilla-form">
+              <label>Cifrado
+                <select id="ftpCifrado" onchange="ajustarPuertoFtp()">
+                  <option value="ninguno">Sin cifrado</option>
+                  <option value="explicito">Cifrado explícito TLS/SSL (FTPES)</option>
+                  <option value="implicito">Cifrado implícito TLS/SSL (FTPS)</option>
+                </select>
+              </label>
+              <label>Nombre o IP del servidor <input type="text" id="ftpHost" placeholder="servidor.entidad.gov.co"/></label>
+              <label>Puerto <input type="number" id="ftpPuerto" value="21"/></label>
+              <label>Usuario <input type="text" id="ftpUsuario"/></label>
+              <label>Contraseña <input type="password" id="ftpClave"/></label>
+            </div>
+            <div class="acciones">
+              <button class="btn btn-sec" onclick="probarFtp()">🔌 Probar conexión</button>
+              <button class="btn btn-pri" onclick="guardarFtp()">Guardar y usar FTP</button>
+              <span id="ftpMsg" class="nota-mini"></span>
+            </div>
+          </div>
+
+          <!-- Pestaña SFTP: servidor, puerto, usuario, contraseña -->
+          <div id="formSftp" class="oculto">
+            <div class="grilla-form">
+              <label>Nombre o IP del servidor <input type="text" id="sftpHost" placeholder="servidor.entidad.gov.co"/></label>
+              <label>Puerto <input type="number" id="sftpPuerto" value="22"/></label>
+              <label>Usuario <input type="text" id="sftpUsuario"/></label>
+              <label>Contraseña <input type="password" id="sftpClave"/></label>
+            </div>
+            <div class="acciones">
+              <button class="btn btn-sec" onclick="probarSftp()">🔌 Probar conexión</button>
+              <button class="btn btn-pri" onclick="guardarSftp()">Guardar y usar SFTP</button>
+              <span id="sftpMsg" class="nota-mini"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script src="js/app.js?v=1.5"></script>
+</body>
+</html>

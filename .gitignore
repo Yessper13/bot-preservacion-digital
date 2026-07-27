@@ -1,0 +1,23 @@
+target/
+*.log
+bot.log
+
+# Binarios de conversores (se colocan al empaquetar, ver conversores/LEEME.txt)
+conversores/win/*
+conversores/linux/*
+!conversores/LEEME.txt
+
+# JRE embebido opcional
+jre/
+
+# Configuracion local con credenciales (aunque van cifradas) y checkpoints
+config/bot-config.properties
+config/known_hosts
+checkpoint/
+
+# IDE
+.idea/
+*.iml
+nbproject/private/
+nb-configuration.xml
+.vscode/

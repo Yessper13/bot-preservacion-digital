@@ -1,0 +1,39 @@
+# ══════════════════════════════════════════════════════════════
+# Tabla de correspondencia de formatos (doc §6)
+# Requerimiento CO.SGI.01-11 — AGN / MINTIC 2017
+# Editable SIN recompilar ni redesplegar (criterio de mantenibilidad).
+# ══════════════════════════════════════════════════════════════
+
+documento:                       # Fase 1
+  entrada: [doc, docx, odt, ods, odp, pptx, txt, csv, rtf, html, xhtml]
+  destino: pdfa
+  flavour: 2b                    # parametrizable — valor por defecto pendiente (doc §16.1)
+
+pdf-ordinario:                   # Fase 1
+  entrada: [pdf]                 # cualquier version no PDF/A
+  destino: pdfa
+  flavour: 2b
+
+raster:                          # Fase 1
+  entrada: [jpeg, jp2-lossy, tiff-comprimido, png, bmp, gif, xpm]
+  destino: tiff-sin-compresion   # alternativa: jp2-sin-perdida (pendiente doc §16.2)
+
+vectorial:                       # Fase 2
+  entrada: [svg, cgm, odg]
+  destino: svg
+
+audio:                           # Fase 1
+  entrada: [mp3, wav, ogg, aac]
+  destino: bwf
+
+video:                           # Fase 1
+  entrada: [mp4, mpeg1, mpeg2, mkv, avi, mov, wmv, webm, ogm, mxf]
+  destino: mj2
+
+contenedor:                      # Fase 2 — se descomprime y cada interno se procesa por tipo
+  entrada: [zip, gzip, rar]
+  destino: procesar-internos
+
+correo:                          # Fase 2 — adjuntos se extraen y convierten aparte
+  entrada: [msg, pst, ost, mbox, maildir]
+  destino: eml

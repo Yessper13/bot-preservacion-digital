@@ -1,6 +1,7 @@
 target/
 *.log
 bot.log
+bot-preservacion.jar
 
 # Binarios de conversores (se colocan al empaquetar, ver conversores/LEEME.txt)
 conversores/win/*
@@ -14,6 +15,10 @@ jre/
 config/bot-config.properties
 config/known_hosts
 checkpoint/
+
+# Logs de ejecucion: contienen rutas reales del repositorio, IDs de documentos
+# y hashes de la entidad (datos operativos, no deben subirse)
+logs/
 
 # IDE
 .idea/

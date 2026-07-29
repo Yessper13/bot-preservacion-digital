@@ -18,7 +18,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class PreservacionMetadatosRepository {
 
-    /** Lotes para no exceder el limite de listas IN de Oracle (doc §7). */
+    /**
+     * Lotes para no exceder el limite de listas IN de Oracle (doc §7) ni el
+     * limite de ~2100 parametros por consulta de SQL Server (500 filas x 4
+     * columnas = 2000 parametros, dentro del limite).
+     */
     private static final int TAMANO_LOTE = 500;
 
     private final ConexionBdService bd;
@@ -42,12 +46,16 @@ public class PreservacionMetadatosRepository {
         for (int desde = 0; desde < documentos.size(); desde += TAMANO_LOTE) {
             List<DocumentoPendiente> lote =
                     documentos.subList(desde, Math.min(desde + TAMANO_LOTE, documentos.size()));
-            String marcadores = String.join(",", java.util.Collections.nCopies(lote.size(), "(?,?,?,?)"));
+            // OR-de-ANDs en vez de "IN ((?,?,?,?),...)": ese IN de tupla de fila
+            // (row-value) lo soporta Oracle pero NO T-SQL. Esta forma es portable
+            // en ambos motores sin bifurcar (doc: soporte SQL Server).
+            String condiciones = String.join(" OR ", java.util.Collections.nCopies(lote.size(),
+                    "(IDDOCUMENTO = ? AND TIPDOCUMENTO = ? AND IDRUTAIMAGEN = ? AND VERSION_DOCUMENTO = ?)"));
             String sql = """
                     SELECT IDDOCUMENTO, TIPDOCUMENTO, IDRUTAIMAGEN, VERSION_DOCUMENTO, ESTADO
                     FROM MERT_PRESERVACION_METADATOS
-                    WHERE (IDDOCUMENTO, TIPDOCUMENTO, IDRUTAIMAGEN, VERSION_DOCUMENTO) IN (%s)
-                    """.formatted(marcadores);
+                    WHERE %s
+                    """.formatted(condiciones);
             Object[] parametros = new Object[lote.size() * 4];
             int i = 0;
             for (DocumentoPendiente d : lote) {

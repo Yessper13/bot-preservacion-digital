@@ -2,6 +2,7 @@ package com.servisoft.botpreservacion.repository;
 
 import com.servisoft.botpreservacion.config.BotConfigService;
 import com.servisoft.botpreservacion.config.ConexionBdService;
+import com.servisoft.botpreservacion.config.DialectoSqlService;
 import com.servisoft.botpreservacion.util.HashUtil;
 import java.net.InetAddress;
 import java.time.Instant;
@@ -33,10 +34,12 @@ public class AudiRepository {
 
     private final ConexionBdService bd;
     private final BotConfigService config;
+    private final DialectoSqlService dialecto;
 
-    public AudiRepository(ConexionBdService bd, BotConfigService config) {
+    public AudiRepository(ConexionBdService bd, BotConfigService config, DialectoSqlService dialecto) {
         this.bd = bd;
         this.config = config;
+        this.dialecto = dialecto;
     }
 
     public void registrarEvento(Evento evento, String operacion, String idRegistro,
@@ -65,7 +68,7 @@ public class AudiRepository {
                             (FECAUDI, IDUSUARIO, NOMTABLA, NOMCAMPO, VALANTIGUO, OPERACION,
                              IDREGISTRO, IP, TIPDOCUMENTO, MODULO, VENTANA, OPCION,
                              VERSION, HASH_REGISTRO, VALNUEVO)
-                        VALUES (SYSDATE, ?, 'MERT_PRESERVACION_METADATOS', ?, ?, ?,
+                        VALUES (CURRENT_TIMESTAMP, ?, 'MERT_PRESERVACION_METADATOS', ?, ?, ?,
                                 ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """, parametros);
                 case "secuencia" -> bd.jdbc().update("""
@@ -73,9 +76,10 @@ public class AudiRepository {
                             (FECAUDI, IDUSUARIO, NOMTABLA, NOMCAMPO, VALANTIGUO, OPERACION,
                              IDREGISTRO, IP, TIPDOCUMENTO, MODULO, VENTANA, OPCION,
                              VERSION, HASH_REGISTRO, VALNUEVO, IDAUDI)
-                        VALUES (SYSDATE, ?, 'MERT_PRESERVACION_METADATOS', ?, ?, ?,
-                                ?, ?, ?, ?, ?, ?, ?, ?, ?, %s.NEXTVAL)
-                        """.formatted(config.get("bd.audi.secuencia", "SEQ_MERT_AUDI")), parametros);
+                        VALUES (CURRENT_TIMESTAMP, ?, 'MERT_PRESERVACION_METADATOS', ?, ?, ?,
+                                ?, ?, ?, ?, ?, ?, ?, ?, ?, %s)
+                        """.formatted(dialecto.siguienteValor(
+                                config.get("bd.audi.secuencia", "SEQ_MERT_AUDI"))), parametros);
                 default -> insertarConMaxMasUno(parametros);
             }
         } catch (Exception e) {
@@ -96,9 +100,9 @@ public class AudiRepository {
                             (FECAUDI, IDUSUARIO, NOMTABLA, NOMCAMPO, VALANTIGUO, OPERACION,
                              IDREGISTRO, IP, TIPDOCUMENTO, MODULO, VENTANA, OPCION,
                              VERSION, HASH_REGISTRO, VALNUEVO, IDAUDI)
-                        VALUES (SYSDATE, ?, 'MERT_PRESERVACION_METADATOS', ?, ?, ?,
+                        VALUES (CURRENT_TIMESTAMP, ?, 'MERT_PRESERVACION_METADATOS', ?, ?, ?,
                                 ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                                (SELECT NVL(MAX(IDAUDI), 0) + 1 FROM MERT_AUDI))
+                                (SELECT COALESCE(MAX(IDAUDI), 0) + 1 FROM MERT_AUDI))
                         """, parametros);
                 return;
             } catch (org.springframework.dao.DuplicateKeyException e) {

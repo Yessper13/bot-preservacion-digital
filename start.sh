@@ -7,6 +7,22 @@
 # ══════════════════════════════════════════════════════════
 cd "$(dirname "$0")"
 
+# Compilar el jar con el Maven Wrapper (./mvnw — no necesita Maven instalado,
+# solo JDK 17). Util para un clon nuevo del repositorio: bot-preservacion.jar
+# no se versiona (.gitignore). La primera vez, mvnw descarga Maven solo
+# (requiere internet una unica vez; luego queda cacheado en ~/.m2).
+if ! command -v java >/dev/null 2>&1; then
+  echo "ERROR: no se encontro 'java' en el PATH. Instale el JDK 17." >&2
+  exit 1
+fi
+chmod +x ./mvnw 2>/dev/null
+echo "Compilando el proyecto (./mvnw clean package)..."
+if ! ./mvnw -q clean package -DskipTests; then
+  echo "ERROR: la compilacion fallo. Revise los mensajes de Maven arriba." >&2
+  exit 1
+fi
+cp -f target/bot-preservacion.jar bot-preservacion.jar
+
 JAVA_CMD="$(command -v java)"
 [ -x "jre/bin/java" ] && JAVA_CMD="jre/bin/java"
 

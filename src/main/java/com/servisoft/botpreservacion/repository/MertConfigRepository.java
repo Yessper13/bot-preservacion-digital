@@ -2,6 +2,7 @@ package com.servisoft.botpreservacion.repository;
 
 import com.servisoft.botpreservacion.config.BotConfigService;
 import com.servisoft.botpreservacion.config.ConexionBdService;
+import com.servisoft.botpreservacion.config.DialectoSqlService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Repository;
@@ -29,10 +30,12 @@ public class MertConfigRepository {
 
     private final ConexionBdService bd;
     private final BotConfigService config;
+    private final DialectoSqlService dialecto;
 
-    public MertConfigRepository(ConexionBdService bd, BotConfigService config) {
+    public MertConfigRepository(ConexionBdService bd, BotConfigService config, DialectoSqlService dialecto) {
         this.bd = bd;
         this.config = config;
+        this.dialecto = dialecto;
     }
 
     /**
@@ -42,17 +45,20 @@ public class MertConfigRepository {
     public void guardarRutaSeleccionada(String ruta) {
         try {
             String variable = nombreVariable();
+            // "FROM DUAL" solo aplica a Oracle; T-SQL no lo admite ni lo necesita.
+            // T-SQL ademas exige punto y coma al final de un MERGE (Oracle lo acepta
+            // igual con o sin el via JDBC, asi que se agrega solo para SQL Server).
             bd.jdbc().update("""
                     MERGE INTO MERT_CONFIG tgt
-                    USING (SELECT ? AS NOMVARIABLE FROM DUAL) src
+                    USING (SELECT ? AS NOMVARIABLE%s) src
                     ON (tgt.NOMVARIABLE = src.NOMVARIABLE)
                     WHEN MATCHED THEN UPDATE SET tgt.DESVALOR = ?
                     WHEN NOT MATCHED THEN INSERT
                       (IDCONFIGURACION, DESCONFIGURACION, NOMVARIABLE, NOMTIPO, DESVALOR, NOMVENTANA)
                     VALUES ('PRESERVACION',
                             'Ruta del repositorio seleccionada para el barrido de preservacion digital',
-                            ?, NULL, ?, 'Bot Preservacion Digital')
-                    """,
+                            ?, NULL, ?, 'Bot Preservacion Digital')%s
+                    """.formatted(dialecto.fromDualOpcional(), dialecto.esOracle() ? "" : ";"),
                     variable, recortar(ruta, 750), variable, recortar(ruta, 750));
         } catch (Exception e) {
             log.warn("No se pudo registrar la ruta seleccionada en MERT_CONFIG: {}", e.getMessage());

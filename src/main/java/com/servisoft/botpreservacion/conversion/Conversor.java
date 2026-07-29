@@ -19,12 +19,12 @@ public interface Conversor {
     /** Nombre y version para HERRAMIENTA_VERSION y el semaforo del dashboard. */
     String nombreYVersion();
 
-    /** Extension del archivo de preservacion generado (".pdf", ".tiff", ".wav", ".mj2"...). */
+    /** Extension del archivo de preservacion generado (".pdf", ".tiff", ".wav", ".mp4"...). */
     String extensionDestino(String mimeDetectado);
 
     /**
-     * Convierte origen -> destinoTemporal (un TEMPORAL dentro de preservacion/;
-     * el renombrado definitivo lo hace BarridoService tras verificar el hash, doc §5.1).
+     * Convierte origen -> destinoTemporal (un TEMPORAL; el reemplazo definitivo del
+     * original lo hace BarridoService tras verificar el hash, doc §5.1).
      * El conversor llena exitoso/formatoDestino/duracion/herramienta; hashes, tamanos
      * y ruta final los completa BarridoService.
      */

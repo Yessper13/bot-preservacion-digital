@@ -34,6 +34,7 @@ public class EstadoController {
                 "so", System.getProperty("os.name"),
                 "bdConfigurada", config.bdConfigurada(),
                 "bdDisponible", config.bdConfigurada() && bd.disponible(),
+                "motorBd", config.get("bd.motor", "oracle"),
                 "conversores", diagnostico.semaforo(),
                 "modoAcceso", config.get("archivos.modo", "local"),
                 "programacionActiva", Boolean.parseBoolean(config.get("programacion.activa", "false")));

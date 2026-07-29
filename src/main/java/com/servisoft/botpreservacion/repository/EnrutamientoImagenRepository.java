@@ -2,6 +2,7 @@ package com.servisoft.botpreservacion.repository;
 
 import com.servisoft.botpreservacion.config.BotConfigService;
 import com.servisoft.botpreservacion.config.ConexionBdService;
+import com.servisoft.botpreservacion.config.DialectoSqlService;
 import com.servisoft.botpreservacion.model.DocumentoPendiente;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -35,10 +36,13 @@ public class EnrutamientoImagenRepository {
 
     private final ConexionBdService bd;
     private final BotConfigService config;
+    private final DialectoSqlService dialecto;
 
-    public EnrutamientoImagenRepository(ConexionBdService bd, BotConfigService config) {
+    public EnrutamientoImagenRepository(ConexionBdService bd, BotConfigService config,
+                                        DialectoSqlService dialecto) {
         this.bd = bd;
         this.config = config;
+        this.dialecto = dialecto;
     }
 
     /**
@@ -74,13 +78,17 @@ public class EnrutamientoImagenRepository {
             List<String> lote = directorios.subList(desde,
                     Math.min(desde + TAMANO_LOTE, directorios.size()));
             String marcadores = String.join(",", Collections.nCopies(lote.size(), "?"));
+            // Backslash como literal SQL directo ('\\' en Java = un solo backslash en el
+            // SQL resultante): valido en Oracle y SQL Server sin escapar nada (CHR(92)
+            // solo evitaba el escape de Java en el text block, no una necesidad de Oracle).
+            String rtrim = dialecto.rtrimBarra("REPLACE(r.DESRUTAIMAGEN, '\\', '/')");
             String sql = """
                     SELECT e.IDDOCUMENTO, e.TIPDOCUMENTO, e.IDRUTAIMAGEN, e.VERSION_DOCUMENTO,
-                           LOWER(RTRIM(REPLACE(r.DESRUTAIMAGEN, CHR(92), '/'), '/')) AS RUTA_DIR
+                           LOWER(%1$s) AS RUTA_DIR
                     FROM   MERT_ENRUTAMIENTO_IMAGEN e
                     JOIN   MERT_RUTA_IMAGEN r ON r.IDRUTAIMAGEN = e.IDRUTAIMAGEN
-                    WHERE  LOWER(RTRIM(REPLACE(r.DESRUTAIMAGEN, CHR(92), '/'), '/')) IN (%s)
-                    """.formatted(marcadores);
+                    WHERE  LOWER(%1$s) IN (%2$s)
+                    """.formatted(rtrim, marcadores);
             bd.jdbc().query(sql, rs -> {
                 String clave = rs.getString("RUTA_DIR") + "|" + rs.getString("IDDOCUMENTO").toLowerCase();
                 Fila nueva = new Fila(rs.getString("IDDOCUMENTO"), rs.getString("TIPDOCUMENTO"),
@@ -131,6 +139,24 @@ public class EnrutamientoImagenRepository {
             }, lote.toArray());
         }
         return vinculados;
+    }
+
+    /**
+     * Actualiza el archivo vinculado tras el reemplazo en sitio (doc §5.1 revisado):
+     * el original fue sustituido por el documento con preservacion digital, asi que
+     * el nombre+extension y el hash que Mercurio tiene registrados deben reflejarlo.
+     * No se tocan ESTADO/SNPROCESADO/IDUSUARIO/FECINDEXADO/HASHFIRMA: son campos de
+     * flujo de trabajo/firma propios de Mercurio/CRONOS, ajenos a este reemplazo.
+     */
+    public void actualizarPreservacion(DocumentoPendiente doc, String nombreArchivo,
+                                       String hashSha256, long pesoBytes) {
+        bd.jdbc().update("""
+                UPDATE MERT_ENRUTAMIENTO_IMAGEN
+                SET NOMARCHIVO = ?, HASH = ?, PESOIMAGEN = ?
+                WHERE IDDOCUMENTO = ? AND TIPDOCUMENTO = ? AND IDRUTAIMAGEN = ? AND VERSION_DOCUMENTO = ?
+                """,
+                nombreArchivo, hashSha256, pesoBytes,
+                doc.idDocumento(), doc.tipDocumento(), doc.idRutaImagen(), doc.versionDocumento());
     }
 
     /**

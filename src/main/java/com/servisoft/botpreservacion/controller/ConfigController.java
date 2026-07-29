@@ -2,6 +2,7 @@ package com.servisoft.botpreservacion.controller;
 
 import com.servisoft.botpreservacion.config.BotConfigService;
 import com.servisoft.botpreservacion.config.ConexionBdService;
+import com.servisoft.botpreservacion.config.DialectoSqlService;
 import java.util.Map;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,12 +28,13 @@ public class ConfigController {
         this.bd = bd;
     }
 
-    // ── Oracle ─────────────────────────────────────────────
+    // ── Base de datos: Oracle o SQL Server ──────────────────
 
     @PostMapping("/bd/probar")
     public Map<String, Object> probarBd(@RequestBody Map<String, String> datos) {
         try {
-            bd.probar(datos.get("url"), datos.get("usuario"), datos.get("clave"));
+            bd.probar(datos.get("url"), datos.get("usuario"), datos.get("clave"),
+                    datos.getOrDefault("motor", DialectoSqlService.ORACLE));
             return Map.of("ok", true);
         } catch (Exception e) {
             return Map.of("ok", false, "error", e.getMessage());
@@ -41,7 +43,9 @@ public class ConfigController {
 
     @PostMapping("/bd")
     public Map<String, Object> guardarBd(@RequestBody Map<String, String> datos) throws Exception {
-        bd.probar(datos.get("url"), datos.get("usuario"), datos.get("clave")); // solo se guarda si valida
+        String motor = datos.getOrDefault("motor", DialectoSqlService.ORACLE);
+        bd.probar(datos.get("url"), datos.get("usuario"), datos.get("clave"), motor); // solo se guarda si valida
+        config.set("bd.motor", motor);
         config.set("bd.url", datos.get("url"));
         config.set("bd.usuario", datos.get("usuario"));
         config.setCifrado("bd.clave", datos.get("clave"));

@@ -7,6 +7,7 @@ import com.servisoft.botpreservacion.model.RegistroArchivo;
 import com.servisoft.botpreservacion.repository.ConfigCorreoNotificacionRepository;
 import jakarta.mail.internet.MimeMessage;
 import java.io.ByteArrayOutputStream;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -75,11 +76,18 @@ public class InformeService {
         this.correoConfig = correoConfig;
     }
 
-    /** Informe consolidado para mostrar en pantalla al finalizar el barrido. */
-    public InformeBarrido obtenerInforme(String idBarrido, String estado, int totales,
-                                         int procesados, int exitosos, int fallidos, int omitidos) {
-        return new InformeBarrido(idBarrido, estado,
-                registros.inicioDe(idBarrido), registros.finDe(idBarrido),
+    /**
+     * Informe consolidado para mostrar en pantalla. inicio/fin se reciben como
+     * parametro (no se leen internamente de RegistroEjecucionService) para que
+     * el llamador pueda servir ejecuciones que ya no estan en memoria (bot
+     * reiniciado): en ese caso vienen del historial persistente en MERT_AUDI
+     * (ver BarridoController.informe / HistorialEjecucionesService). El detalle
+     * fila-a-fila (registrosDe) SI sabe reconstruirse solo desde el log en disco.
+     */
+    public InformeBarrido obtenerInforme(String idBarrido, String estado, Instant inicio, Instant fin,
+                                         int totales, int procesados, int exitosos, int fallidos,
+                                         int omitidos) {
+        return new InformeBarrido(idBarrido, estado, inicio, fin,
                 totales, procesados, exitosos, fallidos, omitidos,
                 registros.registrosDe(idBarrido));
     }
@@ -87,15 +95,19 @@ public class InformeService {
     /**
      * Unica descarga ofrecida al cliente: Excel con la misma identidad visual
      * del Bot — cabecera azul marino, tarjetas de resumen y chips de color por
-     * acción (verde=convertido, rojo=fallido, azul=omitido, morado=no requerida),
+     * acción (verde=convertido, rojo=fallido, morado=no requerida),
      * igual que en el panel web.
      */
     public byte[] generarExcel(String idBarrido) {
         List<RegistroArchivo> lista = registros.registrosDe(idBarrido);
         long exitosos = lista.stream().filter(r -> esExito(r.accion())).count();
         long fallidos = lista.stream().filter(r -> "FALLIDO".equals(r.accion())).count();
-        long omitidos = lista.stream().filter(r -> "OMITIDO".equals(r.accion())
-                || "NO_REQUERIDA".equals(r.accion())).count();
+        // "OMITIDOS" en el resumen = documentos NO_REQUERIDA (ya estaban en formato de
+        // preservacion, no hizo falta convertir; el hash y MERT_ENRUTAMIENTO_IMAGEN
+        // igual se actualizaron). No es un "no se hizo nada" — no existe tal caso: un
+        // registro que choca con otro proceso en paralelo se reporta con su resultado
+        // real (CONVERTIDO/FALLIDO/NO_REQUERIDA), nunca como OMITIDO.
+        long omitidos = lista.stream().filter(r -> "NO_REQUERIDA".equals(r.accion())).count();
 
         try (XSSFWorkbook libro = new XSSFWorkbook();
              ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
@@ -165,7 +177,7 @@ public class InformeService {
                 new Tarjeta("TOTAL", total, GRIS),
                 new Tarjeta("EXITOSOS", exitosos, VERDE),
                 new Tarjeta("FALLIDOS", fallidos, ROJO),
-                new Tarjeta("OMITIDOS", omitidos, AZUL));
+                new Tarjeta("NO REQUERIDOS", omitidos, AZUL));
 
         XSSFRow filaEtiqueta = hoja.createRow(filaInicial);
         XSSFRow filaValor = hoja.createRow(filaInicial + 1);

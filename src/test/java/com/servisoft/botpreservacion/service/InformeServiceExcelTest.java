@@ -3,6 +3,7 @@ package com.servisoft.botpreservacion.service;
 import com.servisoft.botpreservacion.config.BotConfigService;
 import com.servisoft.botpreservacion.config.CifradoService;
 import com.servisoft.botpreservacion.config.ConexionBdService;
+import com.servisoft.botpreservacion.config.DialectoSqlService;
 import com.servisoft.botpreservacion.config.RutasAplicacion;
 import com.servisoft.botpreservacion.model.RegistroArchivo;
 import com.servisoft.botpreservacion.repository.ConfigCorreoNotificacionRepository;
@@ -32,7 +33,7 @@ class InformeServiceExcelTest {
         BotConfigService config = new BotConfigService(rutas, new CifradoService());
         RegistroEjecucionService registrosServicio = new RegistroEjecucionService(rutas);
         ConfigCorreoNotificacionRepository correoConfig =
-                new ConfigCorreoNotificacionRepository(new ConexionBdService(config));
+                new ConfigCorreoNotificacionRepository(new ConexionBdService(config, new DialectoSqlService(config)));
         InformeService informe = new InformeService(config, registrosServicio, correoConfig);
 
         String idBarrido = "test-visual-" + System.currentTimeMillis();

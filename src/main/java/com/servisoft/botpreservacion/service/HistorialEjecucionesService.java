@@ -82,6 +82,18 @@ public class HistorialEjecucionesService {
         return resultado;
     }
 
+    /**
+     * Una ejecucion puntual del historial persistente (doc: informe de una
+     * ejecucion pasada tras reiniciar el bot, cuando ya no esta en memoria).
+     */
+    public HistorialEjecucion obtener(String idEjecucion) {
+        return listar().stream()
+                .filter(h -> idEjecucion.equals(h.idEjecucion()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Ejecucion no encontrada en el historial: " + idEjecucion));
+    }
+
     private HistorialEjecucion construir(String idEjecucion, Acumulado a, String idEnCurso) {
         if (a.fin != null) {
             return new HistorialEjecucion(idEjecucion, textoDe(a.fin, "estado"),

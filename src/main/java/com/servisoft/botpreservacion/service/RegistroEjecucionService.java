@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -63,8 +64,15 @@ public class RegistroEjecucionService {
         }
     }
 
+    /**
+     * Detalle fila-a-fila de la ejecucion. Si ya no esta en memoria (el bot se
+     * reinicio desde que corrio), se reconstruye leyendo logs/ejecucion-<id>.jsonl:
+     * es la unica fuente persistente del detalle (doc §11.2; el resumen/estado
+     * persiste aparte en MERT_AUDI, ver HistorialEjecucionesService).
+     */
     public List<RegistroArchivo> registrosDe(String idEjecucion) {
-        return porEjecucion.getOrDefault(idEjecucion, List.of());
+        List<RegistroArchivo> enMemoria = porEjecucion.get(idEjecucion);
+        return enMemoria != null ? enMemoria : leerDesdeDisco(idEjecucion);
     }
 
     public Instant inicioDe(String idEjecucion) {
@@ -73,5 +81,24 @@ public class RegistroEjecucionService {
 
     public Instant finDe(String idEjecucion) {
         return finEjecucion.get(idEjecucion);
+    }
+
+    private List<RegistroArchivo> leerDesdeDisco(String idEjecucion) {
+        Path archivo = rutas.directorioBase().resolve("logs")
+                .resolve("ejecucion-" + idEjecucion + ".jsonl");
+        if (!Files.exists(archivo)) {
+            return List.of();
+        }
+        try {
+            List<RegistroArchivo> registros = new ArrayList<>();
+            for (String linea : Files.readAllLines(archivo, StandardCharsets.UTF_8)) {
+                if (!linea.isBlank()) {
+                    registros.add(json.readValue(linea, RegistroArchivo.class));
+                }
+            }
+            return registros;
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo leer el log de ejecucion " + idEjecucion, e);
+        }
     }
 }

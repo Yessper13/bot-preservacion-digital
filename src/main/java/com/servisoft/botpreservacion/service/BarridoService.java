@@ -6,6 +6,7 @@ import com.servisoft.botpreservacion.conversion.AlmacenCorreoProcessor;
 import com.servisoft.botpreservacion.conversion.ContenedorProcessor;
 import com.servisoft.botpreservacion.conversion.Conversor;
 import com.servisoft.botpreservacion.conversion.DetectorTipoService;
+import com.servisoft.botpreservacion.conversion.PdfFirmaService;
 import com.servisoft.botpreservacion.filesystem.FileSystemFactory;
 import com.servisoft.botpreservacion.filesystem.FileSystemProvider;
 import com.servisoft.botpreservacion.model.DocumentoPendiente;
@@ -37,9 +38,11 @@ import org.springframework.stereotype.Service;
 
 /**
  * FASE 1 — Orquestacion del barrido (doc §4.1 paso 7, §5):
- * carpeta preservacion/ (original intacto) -> conversor por MIME -> escritura
- * atomica con verificacion SHA-256 -> registro final en BD -> checkpoint ->
- * auditoria -> informe. Con detencion ordenada y limite de archivos (doc §11.5).
+ * regla de firma digital (un PDF firmado no se procesa) -> ya-preservado
+ * (doc §5.2) -> carpeta preservacion/ (original intacto) -> conversor por
+ * MIME -> escritura atomica con verificacion SHA-256 -> registro final en
+ * BD -> checkpoint -> auditoria -> informe. Con detencion ordenada y limite
+ * de archivos (doc §11.5).
  */
 @Service
 public class BarridoService {
@@ -49,6 +52,7 @@ public class BarridoService {
     private final FileSystemFactory fileSystems;
     private final List<Conversor> conversores;              // en @Order (doc §8.2)
     private final DetectorTipoService detector;
+    private final PdfFirmaService firmaPdf;
     private final ContenedorProcessor contenedores;         // fase 2: ZIP/GZIP/RAR
     private final AlmacenCorreoProcessor almacenesCorreo;   // fase 2: PST/OST/MBOX
     private final PreservacionMetadatosRepository preservacion;
@@ -66,6 +70,7 @@ public class BarridoService {
     public BarridoService(FileSystemFactory fileSystems,
                           List<Conversor> conversores,
                           DetectorTipoService detector,
+                          PdfFirmaService firmaPdf,
                           ContenedorProcessor contenedores,
                           AlmacenCorreoProcessor almacenesCorreo,
                           PreservacionMetadatosRepository preservacion,
@@ -78,6 +83,7 @@ public class BarridoService {
         this.fileSystems = fileSystems;
         this.conversores = conversores;
         this.detector = detector;
+        this.firmaPdf = firmaPdf;
         this.contenedores = contenedores;
         this.almacenesCorreo = almacenesCorreo;
         this.preservacion = preservacion;
@@ -263,6 +269,18 @@ public class BarridoService {
             // Re-deteccion por contenido (en remoto el analisis detecto solo por nombre)
             String mime = detector.detectarMime(origenLocal);
 
+            // Regla de firma certificada: un PDF con firma digital embebida NO se
+            // procesa — aunque en modo copia el original nunca se toca, generar una
+            // copia de un documento que no se puede tocar sin invalidar su firma no
+            // aporta nada. Se deja tal cual, solo se documenta hash/nombre/peso.
+            if ("application/pdf".equals(mime) && firmaPdf.tieneFirmaDigital(origenLocal)) {
+                registrarResultado(idBarrido, doc, esReproceso, "NO_REQUERIDA",
+                        resultadoNoRequerida(origenLocal, mime), omitidos, omitidos, inicio,
+                        "Documento PDF con firma digital embebida — no se procesa (firma certificada)",
+                        "OMITIDO_FIRMA");
+                return;
+            }
+
             // ¿Ya esta en formato de preservacion? -> NO_REQUERIDA (doc §5.2)
             if (detector.yaEsFormatoPreservacion(origenLocal, mime)) {
                 registrarResultado(idBarrido, doc, esReproceso, "NO_REQUERIDA",
@@ -437,6 +455,20 @@ public class BarridoService {
                                     String estado, ResultadoConversion resultado,
                                     AtomicInteger contador, AtomicInteger omitidos,
                                     long inicio, String causa) {
+        registrarResultado(idBarrido, doc, esReproceso, estado, resultado, contador, omitidos, inicio, causa, null);
+    }
+
+    /**
+     * @param accionOverride si no es null, reemplaza la etiqueta que se muestra en el
+     *        informe/consola (ej. "OMITIDO_FIRMA") sin afectar el ESTADO que se
+     *        guarda en MERT_PRESERVACION_METADATOS (que debe seguir siendo
+     *        EXITOSO/FALLIDO/NO_REQUERIDA para que la logica de salto de
+     *        AnalisisService lo siga reconociendo como ya resuelto).
+     */
+    private void registrarResultado(String idBarrido, DocumentoPendiente doc, boolean esReproceso,
+                                    String estado, ResultadoConversion resultado,
+                                    AtomicInteger contador, AtomicInteger omitidos,
+                                    long inicio, String causa, String accionOverride) {
         try {
             if (esReproceso) {
                 preservacion.actualizarReproceso(doc, resultado, estado); // nunca insertar otro (doc §5.2)
@@ -462,7 +494,7 @@ public class BarridoService {
         }
         contador.incrementAndGet();
 
-        String accion = switch (estado) {
+        String accion = accionOverride != null ? accionOverride : switch (estado) {
             case "EXITOSO" -> "CONVERTIDO";
             case "NO_REQUERIDA" -> "NO_REQUERIDA";
             default -> "FALLIDO";

@@ -467,12 +467,27 @@ input:focus, select:focus {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .tabla-scroll { max-height: 420px; overflow-y: auto; border: 1px solid var(--borde); border-radius: 10px; }
+
+/* Historial: la 1ra columna es una FECHA, no un ID -- anula el monoespaciado/
+   break-all heredado de ".tabla td:first-child" (pensado para hashes/rutas) y
+   evita que las fechas se vean apretadas o partidas caracter por caracter. */
+.tabla-historial td:first-child {
+  font-family: inherit; font-weight: 600; color: var(--texto); word-break: normal;
+}
+.tabla-historial td.celda-fecha { white-space: nowrap; }
+.tabla-historial .fecha-linea { font-weight: 700; color: var(--texto); }
+.tabla-historial .hora-linea { font-size: 11px; color: var(--gris); margin-top: 1px; }
+.tabla-historial .fecha-vacia { color: var(--gris); }
 .tabla-scroll .tabla thead th { position: sticky; top: 0; z-index: 1; }
 .chip-accion { padding: 3px 10px; border-radius: 12px; font-size: 10.5px; font-weight: 800; white-space: nowrap; }
 .ca-CONVERTIDO, .ca-EXITOSO { background: #e5f8f1; color: var(--verde); }
 .ca-FALLIDO { background: #feecec; color: var(--rojo); }
-.ca-OMITIDO { background: #eef4ff; color: var(--azul); }
+.ca-OMITIDO, .ca-OMITIDO_FIRMA { background: #eef4ff; color: var(--azul); }
 .ca-NO_REQUERIDA { background: #f3e8ff; color: var(--morado); }
+
+/* Fila del historial clicable: abre el informe de esa ejecucion */
+tr.fila-clic { cursor: pointer; }
+tr.fila-clic:hover { background: #eef4ff; }
 
 /* Lista de rutas seleccionadas para el análisis (multi-ruta) */
 .rutas-seleccionadas {

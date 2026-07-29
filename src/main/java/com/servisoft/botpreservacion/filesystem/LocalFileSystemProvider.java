@@ -74,6 +74,15 @@ public class LocalFileSystemProvider implements FileSystemProvider {
     }
 
     @Override
+    public void eliminar(String ruta) {
+        try {
+            Files.deleteIfExists(Path.of(ruta));
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo eliminar " + ruta, e);
+        }
+    }
+
+    @Override
     public boolean existe(String ruta) {
         return Files.exists(Path.of(ruta));
     }

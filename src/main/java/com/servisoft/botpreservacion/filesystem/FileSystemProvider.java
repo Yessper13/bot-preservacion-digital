@@ -37,6 +37,14 @@ public interface FileSystemProvider extends AutoCloseable {
      */
     void subirAtomico(Path archivoLocal, String rutaDestinoFinal);
 
+    /**
+     * Elimina un archivo del repositorio. Usado al reemplazar el original in situ
+     * cuando el formato de preservacion cambia la extension (doc §5.1 revisado):
+     * el convertido ya quedo en el nombre nuevo via subirAtomico, y esto borra el
+     * nombre viejo que subirAtomico no toca por ser una ruta distinta.
+     */
+    void eliminar(String ruta);
+
     boolean existe(String ruta);
 
     @Override

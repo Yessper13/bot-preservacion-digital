@@ -167,6 +167,15 @@ public class SftpFileSystemProvider implements FileSystemProvider {
     }
 
     @Override
+    public void eliminar(String ruta) {
+        try {
+            sftp.rm(ruta);
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo eliminar por SFTP: " + ruta, e);
+        }
+    }
+
+    @Override
     public boolean existe(String ruta) {
         try {
             return sftp.statExistence(ruta) != null;

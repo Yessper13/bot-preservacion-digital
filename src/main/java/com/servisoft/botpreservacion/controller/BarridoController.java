@@ -1,10 +1,13 @@
 package com.servisoft.botpreservacion.controller;
 
+import com.servisoft.botpreservacion.model.HistorialEjecucion;
 import com.servisoft.botpreservacion.model.InformeBarrido;
 import com.servisoft.botpreservacion.model.ProgresoBarrido;
 import com.servisoft.botpreservacion.service.BarridoService;
 import com.servisoft.botpreservacion.service.CheckpointService;
+import com.servisoft.botpreservacion.service.HistorialEjecucionesService;
 import com.servisoft.botpreservacion.service.InformeService;
+import com.servisoft.botpreservacion.service.RegistroEjecucionService;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -32,11 +35,16 @@ public class BarridoController {
     private final BarridoService barrido;
     private final InformeService informes;
     private final CheckpointService checkpoints;
+    private final RegistroEjecucionService registros;
+    private final HistorialEjecucionesService historial;
 
-    public BarridoController(BarridoService barrido, InformeService informes, CheckpointService checkpoints) {
+    public BarridoController(BarridoService barrido, InformeService informes, CheckpointService checkpoints,
+                             RegistroEjecucionService registros, HistorialEjecucionesService historial) {
         this.barrido = barrido;
         this.informes = informes;
         this.checkpoints = checkpoints;
+        this.registros = registros;
+        this.historial = historial;
     }
 
     @PostMapping
@@ -79,12 +87,26 @@ public class BarridoController {
         return Map.of("ok", true);
     }
 
-    /** Informe consolidado (totales + detalle) para mostrarlo en pantalla al finalizar. */
+    /**
+     * Informe consolidado (totales + detalle) para mostrarlo en pantalla — tanto
+     * del barrido recien terminado como de cualquier ejecucion pasada del
+     * historial (doc: click en una fila de Historial). Si ya no esta en memoria
+     * (el bot se reinicio desde que corrio), el resumen/estado se recupera del
+     * historial persistente (MERT_AUDI); el detalle fila-a-fila lo reconstruye
+     * InformeService leyendo el log JSONL en disco.
+     */
     @GetMapping("/{id}/informe")
     public InformeBarrido informe(@PathVariable String id) {
-        ProgresoBarrido p = barrido.progreso(id);
-        return informes.obtenerInforme(id, p.estado(), p.totales(), p.procesados(),
-                p.exitosos(), p.fallidos(), p.omitidos());
+        try {
+            ProgresoBarrido p = barrido.progreso(id);
+            return informes.obtenerInforme(id, p.estado(), registros.inicioDe(id), registros.finDe(id),
+                    p.totales(), p.procesados(), p.exitosos(), p.fallidos(), p.omitidos());
+        } catch (IllegalArgumentException e) {
+            HistorialEjecucion h = historial.obtener(id);
+            int totales = h.totalRecorridos() != null ? h.totalRecorridos() : h.procesados();
+            return informes.obtenerInforme(id, h.estado(), h.inicio(), h.fin(),
+                    totales, h.procesados(), h.exitosos(), h.fallidos(), h.omitidos());
+        }
     }
 
     /** Descarga del informe — UNICAMENTE en Excel (formato unico solicitado por el cliente). */

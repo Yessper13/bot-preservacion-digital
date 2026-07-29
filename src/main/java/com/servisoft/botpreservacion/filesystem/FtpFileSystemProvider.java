@@ -191,6 +191,15 @@ public class FtpFileSystemProvider implements FileSystemProvider {
     }
 
     @Override
+    public void eliminar(String ruta) {
+        try {
+            cliente.deleteFile(ruta);
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo eliminar por FTP: " + ruta, e);
+        }
+    }
+
+    @Override
     public boolean existe(String ruta) {
         try {
             return cliente.listFiles(ruta).length > 0 || cliente.changeWorkingDirectory(ruta);

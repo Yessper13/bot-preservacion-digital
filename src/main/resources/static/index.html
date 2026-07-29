@@ -101,7 +101,7 @@
 
       <div id="avisoBd" class="aviso-bd oculto">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2"><use href="#i-bd"/></svg>
-        <div><strong>Base de datos sin configurar.</strong> Complete la conexión Oracle en
+        <div><strong>Base de datos sin configurar.</strong> Complete la conexión (Oracle o SQL Server) en
         <a href="#" onclick="irA('configuracion');return false">Configuración</a> para habilitar el análisis y el barrido.</div>
       </div>
 
@@ -240,7 +240,7 @@
             <button class="accion-tile at-naranja" onclick="irA('configuracion')">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><use href="#i-bd"/></svg>
               <span class="at-titulo">Configurar conexiones</span>
-              <span class="at-sub">Oracle · FTP · SFTP</span>
+              <span class="at-sub">Oracle/SQL Server · FTP · SFTP</span>
             </button>
             <button class="accion-tile at-morado" onclick="descargarUltimoInforme()">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><use href="#i-descargar"/></svg>
@@ -367,7 +367,7 @@
             <span class="dato-pill">Total <b id="pTotal">0</b></span>
             <span class="dato-pill ok">Exitosos <b id="pOk">0</b></span>
             <span class="dato-pill mal">Fallidos <b id="pFail">0</b></span>
-            <span class="dato-pill">Omitidos <b id="pOmit">0</b></span>
+            <span class="dato-pill">No requerida <b id="pOmit">0</b></span>
           </div>
           <div class="archivo-actual" id="archivoActual"></div>
           <div class="acciones">
@@ -393,7 +393,7 @@
             <div class="tarjeta tarjeta-mini"><div class="tarjeta-val" id="iTotal">—</div><div class="tarjeta-lbl">Total</div></div>
             <div class="tarjeta tarjeta-mini"><div class="tarjeta-val val-ok" id="iOk">—</div><div class="tarjeta-lbl">Exitosos</div></div>
             <div class="tarjeta tarjeta-mini"><div class="tarjeta-val val-mal" id="iFail">—</div><div class="tarjeta-lbl">Fallidos</div></div>
-            <div class="tarjeta tarjeta-mini"><div class="tarjeta-val" id="iOmit">—</div><div class="tarjeta-lbl">Omitidos</div></div>
+            <div class="tarjeta tarjeta-mini"><div class="tarjeta-val" id="iOmit">—</div><div class="tarjeta-lbl">No requerida</div></div>
             <div class="tarjeta tarjeta-mini destacada"><div class="tarjeta-val" id="iDuracion">—</div><div class="tarjeta-lbl">Duración</div></div>
             <div class="tarjeta tarjeta-mini"><div class="tarjeta-val" id="iEstado">—</div><div class="tarjeta-lbl">Estado final</div></div>
           </div>
@@ -551,11 +551,11 @@
             </div>
           </div>
           <div class="tabla-scroll">
-            <table class="tabla">
+            <table class="tabla tabla-historial">
               <thead>
                 <tr>
                   <th>Inicio</th><th>Fin</th><th>Duración</th><th>Ruta analizada</th><th>Modo</th>
-                  <th>Estado</th><th>Total</th><th>Procesados</th><th>Convertidos</th><th>Fallidos</th><th>Omitidos</th>
+                  <th>Estado</th><th>Total</th><th>Procesados</th><th>Convertidos</th><th>Fallidos</th><th>No requerida</th>
                 </tr>
               </thead>
               <tbody id="cuerpoHistorial"></tbody>
@@ -572,16 +572,37 @@
             <div class="paso-cab">
               <div class="icono-cuadro ic-azul"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-bd"/></svg></div>
               <div>
-                <div class="panel-titulo">Conexión Oracle — BD de Mercurio</div>
+                <div class="panel-titulo">Conexión a la base de datos — Mercurio</div>
                 <div class="panel-sub">Las credenciales se guardan cifradas (AES-256) y solo tras una prueba exitosa</div>
               </div>
             </div>
             <span class="chip chip-mal" id="chipBdConfig">Sin conexión</span>
           </div>
+
+          <div class="tabs-protocolo">
+            <button class="tab-protocolo activo" id="tabBdOracle" onclick="cambiarMotorBd('oracle')">Oracle</button>
+            <button class="tab-protocolo" id="tabBdSqlServer" onclick="cambiarMotorBd('sqlserver')">SQL Server</button>
+          </div>
+
+          <!-- Pestaña Oracle: host, puerto, servicio -->
+          <div id="formBdOracle">
+            <div class="grilla-form">
+              <label>Host <input type="text" id="bdHost" placeholder="172.16.70.28"/></label>
+              <label>Puerto <input type="number" id="bdPuerto" value="1521"/></label>
+              <label>Servicio <input type="text" id="bdServicio" placeholder="ORCLPDB"/></label>
+            </div>
+          </div>
+
+          <!-- Pestaña SQL Server: host, puerto, base de datos -->
+          <div id="formBdSqlServer" class="oculto">
+            <div class="grilla-form">
+              <label>Host <input type="text" id="bdHostSql" placeholder="172.16.70.28"/></label>
+              <label>Puerto <input type="number" id="bdPuertoSql" value="1433"/></label>
+              <label>Base de datos <input type="text" id="bdBaseDatos" placeholder="Mercurio"/></label>
+            </div>
+          </div>
+
           <div class="grilla-form">
-            <label>Host <input type="text" id="bdHost" placeholder="172.16.70.28"/></label>
-            <label>Puerto <input type="number" id="bdPuerto" value="1521"/></label>
-            <label>Servicio <input type="text" id="bdServicio" placeholder="ORCLPDB"/></label>
             <label>Usuario <input type="text" id="bdUsuario"/></label>
             <label>Clave <input type="password" id="bdClave"/></label>
           </div>

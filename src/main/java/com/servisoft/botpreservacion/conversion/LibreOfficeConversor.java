@@ -49,8 +49,13 @@ public class LibreOfficeConversor implements Conversor {
             "application/vnd.oasis.opendocument.presentation",
             "application/vnd.ms-powerpoint",
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            "text/plain", "text/csv", "application/rtf", "text/html", "application/xhtml+xml",
+            "text/plain", "text/csv", "application/rtf",
             "application/pdf"); // PDF ordinario -> PDF/A tambien pasa por aqui (doc §8.2)
+    // HTML/XHTML NO se convierte (doc §6 revisado): renderizar HTML a PDF/A
+    // requiere recursos externos (CSS, imagenes, fuentes) que LibreOffice no
+    // siempre logra empaquetar de forma que veraPDF acepte, y el HTML es en si
+    // mismo un formato abierto y estandar. Ver DetectorTipoService.
+    // yaEsFormatoPreservacion: se deja tal cual, solo se calcula su hash.
 
     private final RutasAplicacion rutas;
     private final BotConfigService config;
@@ -87,6 +92,15 @@ public class LibreOfficeConversor implements Conversor {
     public ResultadoConversion convertir(Path origen, Path destinoTemporal) {
         long inicio = System.currentTimeMillis();
         try {
+            // Chequeo previo (doc: caso 76542.pdf) — un PDF cifrado/protegido con
+            // contrasena hace que LibreOffice falle con el generico "source file
+            // could not be loaded", indistinguible de un archivo corrupto. Se detecta
+            // antes de invocar LibreOffice para dar la causa real.
+            if ("pdf".equals(extensionDe(origen)) && esPdfCifrado(origen)) {
+                return ResultadoConversion.fallido("documento",
+                        "El PDF de origen esta protegido con contrasena (cifrado); "
+                        + "LibreOffice no puede abrirlo sin ella");
+            }
             Path carpetaSalida = Files.createTempDirectory("bot_lo_salida_");
             String filtroPdfa = construirTokenPdfa(origen);
             // Perfil aislado por hilo para evitar colisiones de socket (doc §8.2)
@@ -163,9 +177,7 @@ public class LibreOfficeConversor implements Conversor {
      *     rechazaba. Se escapan como \" solo en Windows.
      */
     private String construirTokenPdfa(Path origen) {
-        String nombre = origen.getFileName().toString().toLowerCase();
-        String extension = nombre.substring(nombre.lastIndexOf('.') + 1);
-        String filtro = switch (extension) {
+        String filtro = switch (extensionDe(origen)) {
             case "xls", "xlsx", "ods", "csv" -> "calc_pdf_Export";
             case "ppt", "pptx", "odp" -> "impress_pdf_Export";
             case "pdf", "odg" -> "draw_pdf_Export"; // PDF ordinario se abre en Draw
@@ -192,6 +204,32 @@ public class LibreOfficeConversor implements Conversor {
         try (Stream<Path> s = Files.list(carpeta)) {
             return s.filter(p -> p.toString().toLowerCase().endsWith(".pdf"))
                     .findFirst().orElse(null);
+        }
+    }
+
+    private static String extensionDe(Path archivo) {
+        String nombre = archivo.getFileName().toString().toLowerCase();
+        int punto = nombre.lastIndexOf('.');
+        return punto > 0 ? nombre.substring(punto + 1) : "";
+    }
+
+    /**
+     * Heuristica sin dependencias nuevas: un PDF cifrado declara "/Encrypt" en su
+     * trailer, siempre cerca del final del archivo (incluso con actualizaciones
+     * incrementales, el trailer vigente es el ultimo). Se leen los ultimos 256 KB
+     * en vez de todo el archivo para no cargar en memoria PDFs grandes.
+     */
+    private static boolean esPdfCifrado(Path origen) {
+        final int tamanoCola = 262_144;
+        try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(origen.toFile(), "r")) {
+            long tamano = raf.length();
+            long desde = Math.max(0, tamano - tamanoCola);
+            raf.seek(desde);
+            byte[] cola = new byte[(int) (tamano - desde)];
+            raf.readFully(cola);
+            return new String(cola, java.nio.charset.StandardCharsets.ISO_8859_1).contains("/Encrypt");
+        } catch (IOException e) {
+            return false; // no se pudo leer: se deja que LibreOffice intente y reporte
         }
     }
 }

@@ -8,13 +8,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * Conexion Oracle DINAMICA contra la BD de Mercurio (doc §3, §12).
- * No hay DataSource de Spring al arranque: se construye cuando el wizard
- * valida la configuracion, y se reconstruye si esta cambia.
+ * Conexion DINAMICA contra la BD de Mercurio — Oracle o SQL Server segun
+ * bd.motor (doc §3, §12). No hay DataSource de Spring al arranque: se
+ * construye cuando el wizard valida la configuracion, y se reconstruye si
+ * esta cambia.
  *
  * POOL DE CONEXIONES (HikariCP, ya incluido por spring-boot-starter-jdbc):
  * antes se usaba DriverManagerDataSource, que abre una conexion TCP+auth
- * NUEVA en cada llamada a jdbc() — contra un Oracle remoto (WAN) esto anadia
+ * NUEVA en cada llamada a jdbc() — contra una BD remota (WAN) esto anadia
  * uno o dos handshakes completos POR DOCUMENTO (INSERT en
  * MERT_PRESERVACION_METADATOS + INSERT en MERT_AUDI), y era el principal
  * cuello de botella del barrido. El pool reutiliza conexiones ya abiertas.
@@ -23,15 +24,22 @@ import org.springframework.stereotype.Service;
 public class ConexionBdService {
 
     private final BotConfigService config;
+    private final DialectoSqlService dialecto;
     private volatile HikariDataSource dataSource;
 
-    public ConexionBdService(BotConfigService config) {
+    public ConexionBdService(BotConfigService config, DialectoSqlService dialecto) {
         this.config = config;
+        this.dialecto = dialecto;
     }
 
-    /** Prueba una conexion SIN guardarla ni crear pool (endpoint POST /api/config/bd/probar). */
-    public void probar(String url, String usuario, String clave) throws Exception {
-        Class.forName("oracle.jdbc.OracleDriver");
+    /**
+     * Prueba una conexion SIN guardarla ni crear pool (endpoint POST /api/config/bd/probar).
+     * El motor aun no esta guardado en bot-config.properties en este punto (el wizard
+     * puede estar probando antes de decidir guardar), por eso se resuelve el driver
+     * directo del parametro en vez de via DialectoSqlService (que lee el motor YA guardado).
+     */
+    public void probar(String url, String usuario, String clave, String motor) throws Exception {
+        Class.forName(DialectoSqlService.driverClassDe(motor));
         try (Connection con = DriverManager.getConnection(url, usuario, clave)) {
             con.isValid(5);
         }
@@ -62,7 +70,7 @@ public class ConexionBdService {
 
     public boolean disponible() {
         try {
-            jdbc().execute("SELECT 1 FROM DUAL");
+            jdbc().execute(dialecto.testQuery());
             return true;
         } catch (Exception e) {
             return false;
@@ -71,8 +79,8 @@ public class ConexionBdService {
 
     private HikariDataSource crearPool(String url, String usuario, String clave) {
         HikariConfig hc = new HikariConfig();
-        hc.setPoolName("bot-preservacion-oracle");
-        hc.setDriverClassName("oracle.jdbc.OracleDriver");
+        hc.setPoolName("bot-preservacion-bd");
+        hc.setDriverClassName(dialecto.driverClass());
         hc.setJdbcUrl(url);
         hc.setUsername(usuario);
         hc.setPassword(clave);
@@ -83,7 +91,7 @@ public class ConexionBdService {
         hc.setValidationTimeout(5_000);
         hc.setIdleTimeout(5 * 60_000);
         hc.setMaxLifetime(25 * 60_000);    // por debajo de timeouts tipicos de firewall/Oracle
-        hc.setConnectionTestQuery("SELECT 1 FROM DUAL");
+        hc.setConnectionTestQuery(dialecto.testQuery());
         return new HikariDataSource(hc);
     }
 }

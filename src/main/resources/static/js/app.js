@@ -130,8 +130,10 @@ async function cargarEstado() {
     const e = await api("GET", "/api/estado");
 
     // Chips del hero
+    const nombreMotor = e.motorBd === "sqlserver" ? "SQL Server" : "Oracle";
     $("chipBd").textContent = e.bdConfigurada ? (e.bdDisponible ? "Conectada" : "Sin conexión") : "Sin configurar";
-    $("chipBdExtra").textContent = e.bdDisponible ? "Oracle · Mercurio · en línea" : "Oracle · Mercurio";
+    $("chipBdExtra").textContent = e.bdDisponible
+        ? `${nombreMotor} · Mercurio · en línea` : `${nombreMotor} · Mercurio`;
     $("chipModo").textContent = (e.modoAcceso || "local").toUpperCase();
     $("chipProg").textContent = e.programacionActiva ? "Activa" : "Inactiva";
     $("chipSo").textContent = (e.so || "—").replace("Windows ", "Win ");
@@ -379,7 +381,7 @@ async function verificarCheckpointPendiente(rutaAnalizada) {
     const fecha = new Date(r.info.guardadoEn);
     $("avisoCheckpointPrevioTxt").textContent =
         `Guardado el ${fecha.toLocaleDateString("es-CO")} a las ${fecha.toLocaleTimeString("es-CO")} · ` +
-        `${r.info.procesados} procesados (${r.info.exitosos} exitosos, ${r.info.fallidos} fallidos, ${r.info.omitidos} omitidos)`;
+        `${r.info.procesados} procesados (${r.info.exitosos} exitosos, ${r.info.fallidos} fallidos, ${r.info.omitidos} no requerian conversión)`;
     aviso.classList.remove("oculto");
   } catch (e) { aviso.classList.add("oculto"); }
 }
@@ -542,7 +544,7 @@ async function refrescarBarrido() {
       if (avisoProg) avisoProg.classList.add("oculto");
       ultimoBarridoTerminado = idBarridoActual;
       registrarActividad("Barrido " + p.estado.toLowerCase().replace("_", " "),
-          `${p.exitosos} exitosos · ${p.fallidos} fallidos · ${p.omitidos} omitidos`,
+          `${p.exitosos} exitosos · ${p.fallidos} fallidos · ${p.omitidos} no requerian conversión`,
           p.estado === "FINALIZADO" ? "ok" : "mal");
       // El reporte se muestra automáticamente en pantalla al terminar (doc §11.3)
       cargarInformeBarrido(idBarridoActual);
@@ -881,15 +883,43 @@ async function guardarProgramacion() {
   }
 }
 
-// ─── CONFIGURACIÓN: Oracle ───────────────────────────────────
+// ─── CONFIGURACIÓN: BD — Oracle o SQL Server ─────────────────
+let motorBdActivo = "oracle";
+
+function cambiarMotorBd(motor) {
+  motorBdActivo = motor;
+  const esOracle = motor === "oracle";
+  $("formBdOracle").classList.toggle("oculto", !esOracle);
+  $("formBdSqlServer").classList.toggle("oculto", esOracle);
+  $("tabBdOracle").classList.toggle("activo", esOracle);
+  $("tabBdSqlServer").classList.toggle("activo", !esOracle);
+}
+
 function urlOracle() {
   return `jdbc:oracle:thin:@//${$("bdHost").value.trim()}:${$("bdPuerto").value}/${$("bdServicio").value.trim()}`;
+}
+
+// trustServerCertificate=true: estas redes internas de entidades suelen usar
+// certificados autofirmados (mismo criterio pragmático que ya usa el proyecto
+// en SFTP con PromiscuousVerifier para el host key).
+function urlSqlServer() {
+  return `jdbc:sqlserver://${$("bdHostSql").value.trim()}:${$("bdPuertoSql").value};`
+       + `databaseName=${$("bdBaseDatos").value.trim()};encrypt=true;trustServerCertificate=true;loginTimeout=15`;
+}
+
+function urlBdActiva() {
+  return motorBdActivo === "sqlserver" ? urlSqlServer() : urlOracle();
+}
+
+function hostBdActivo() {
+  return motorBdActivo === "sqlserver" ? $("bdHostSql").value.trim() : $("bdHost").value.trim();
 }
 
 async function probarBd() {
   try {
     const r = await api("POST", "/api/config/bd/probar",
-        { url: urlOracle(), usuario: $("bdUsuario").value.trim(), clave: $("bdClave").value });
+        { url: urlBdActiva(), usuario: $("bdUsuario").value.trim(), clave: $("bdClave").value,
+          motor: motorBdActivo });
     r.ok ? mensaje("bdMsg", "✓ Conexión exitosa", false)
          : mensaje("bdMsg", "Falló: " + r.error, true);
   } catch (err) { mensaje("bdMsg", "Error: " + err.message, true); }
@@ -898,9 +928,11 @@ async function probarBd() {
 async function guardarBd() {
   try {
     await api("POST", "/api/config/bd",
-        { url: urlOracle(), usuario: $("bdUsuario").value.trim(), clave: $("bdClave").value });
+        { url: urlBdActiva(), usuario: $("bdUsuario").value.trim(), clave: $("bdClave").value,
+          motor: motorBdActivo });
     mensaje("bdMsg", "✓ Guardada (clave cifrada)", false);
-    registrarActividad("Conexión Oracle guardada", $("bdHost").value.trim(), "ok");
+    registrarActividad("Conexión " + (motorBdActivo === "sqlserver" ? "SQL Server" : "Oracle") + " guardada",
+        hostBdActivo(), "ok");
     cargarEstado();
   } catch (err) { mensaje("bdMsg", "Error: " + err.message, true); }
 }
@@ -1019,12 +1051,14 @@ const CHIP_ESTADO_HISTORIAL = {
   SIN_FINALIZAR: "chip-warn"
 };
 
-function formatoFechaHistorial(iso) {
-  if (!iso) return "—";
+/** Fecha en dos lineas (fecha arriba, hora abajo) para que la columna no se vea apretada. */
+function celdaFechaHistorial(iso) {
+  if (!iso) return `<span class="fecha-vacia">—</span>`;
   const d = new Date(iso);
-  if (isNaN(d)) return "—";
-  return d.toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit", year: "numeric" }) + " " +
-         d.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  if (isNaN(d)) return `<span class="fecha-vacia">—</span>`;
+  const fecha = d.toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const hora = d.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return `<div class="fecha-linea">${fecha}</div><div class="hora-linea">${hora}</div>`;
 }
 
 function duracionHistorial(inicioIso, finIso) {
@@ -1038,8 +1072,23 @@ function duracionHistorial(inicioIso, finIso) {
   return `${s}s`;
 }
 
+/** Click en una fila del historial: abre el informe de ESA ejecucion (doc: historial clicable). */
+function verInformeHistorial(idEjecucion) {
+  irA("barrido");
+  cargarInformeBarrido(idEjecucion);
+}
+
 async function cargarHistorial() {
   const cuerpo = $("cuerpoHistorial");
+  if (!cuerpo.dataset.wired) {
+    // Delegacion de evento UNA sola vez: sobrevive a los innerHTML de abajo,
+    // que reemplazan las filas en cada carga/refresco del historial.
+    cuerpo.dataset.wired = "1";
+    cuerpo.addEventListener("click", (ev) => {
+      const fila = ev.target.closest("tr[data-id]");
+      if (fila) verInformeHistorial(fila.dataset.id);
+    });
+  }
   cuerpo.innerHTML = `<tr><td colspan="11" style="text-align:center;color:#7c8aa5;padding:20px">Cargando…</td></tr>`;
   try {
     const lista = await api("GET", "/api/historial");
@@ -1048,9 +1097,9 @@ async function cargarHistorial() {
       return;
     }
     cuerpo.innerHTML = lista.map(h => `
-      <tr>
-        <td>${formatoFechaHistorial(h.inicio)}</td>
-        <td>${formatoFechaHistorial(h.fin)}</td>
+      <tr class="fila-clic" data-id="${h.idEjecucion}" title="Ver el informe de esta ejecución">
+        <td class="celda-fecha">${celdaFechaHistorial(h.inicio)}</td>
+        <td class="celda-fecha">${celdaFechaHistorial(h.fin)}</td>
         <td>${duracionHistorial(h.inicio, h.fin)}</td>
         <td class="celda-archivo" title="${h.rutaAnalizada || ""}">${h.rutaAnalizada || "—"}</td>
         <td>${(h.modoAcceso || "—").toUpperCase()}</td>
